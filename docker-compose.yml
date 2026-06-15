@@ -1,0 +1,47 @@
+services:
+  backend:
+    build: ./backend
+    container_name: mdp-backend
+    env_file: .env
+    environment:
+      # Default to the bundled SQLite volume unless overridden in .env
+      DATABASE_URL: ${DATABASE_URL:-sqlite+aiosqlite:///./data/panel.db}
+    volumes:
+      - backend-data:/app/data
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Next.js bakes rewrite destinations at build time, so this MUST be a
+        # build arg (the runtime env var alone is not enough).
+        BACKEND_URL: http://backend:8000
+    container_name: mdp-frontend
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+  # Optional PostgreSQL for production. Set DATABASE_URL accordingly in .env:
+  #   postgresql+asyncpg://mdp:mdp@db:5432/mdp
+  db:
+    image: postgres:16-alpine
+    container_name: mdp-db
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: mdp
+      POSTGRES_PASSWORD: mdp
+      POSTGRES_DB: mdp
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  backend-data:
+  db-data:
